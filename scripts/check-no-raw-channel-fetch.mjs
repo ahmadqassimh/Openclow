@@ -52,7 +52,7 @@ const allowedRawFetchCallsites = new Set([
   "extensions/thread-ownership/index.ts:105",
   "extensions/voice-call/src/providers/plivo.ts:95",
   "extensions/voice-call/src/providers/telnyx.ts:61",
-  "extensions/voice-call/src/providers/tts-openai.ts:119",
+  "extensions/voice-call/src/providers/tts-openai.ts:122",
   "extensions/voice-call/src/providers/twilio/api.ts:23",
   "src/channels/telegram/api.ts:8",
   "src/discord/send.outbound.ts:363",
