@@ -565,6 +565,46 @@ Notes:
 
 See [Plugins](/tools/plugin).
 
+### Chrome live session preset
+
+If you want ACPX-backed agent sessions to reuse your live Chrome session
+through Chrome DevTools MCP, enable the built-in ACPX preset:
+
+```bash
+openclaw config set plugins.entries.acpx.config.chromeDevtoolsMcp.enabled true
+```
+
+When enabled, ACPX injects this MCP server definition into ACPX-backed
+sessions:
+
+```json
+{
+  "chrome-devtools": {
+    "command": "npx",
+    "args": ["-y", "chrome-devtools-mcp@0.20.0", "--autoConnect", "--experimental-page-id-routing"]
+  }
+}
+```
+
+Notes:
+
+- This affects ACPX-backed sessions only.
+- It does not change the browser tool, `existing-session` browser profiles, or
+  the `openclaw acp` bridge.
+- ACPX applies this through its existing MCP proxy path. It does not add a new
+  `acpx` CLI flag for Chrome DevTools MCP.
+- If `plugins.entries.acpx.config.mcpServers.chrome-devtools` is already set,
+  the explicit entry wins and the preset is skipped.
+- If `browser.evaluateEnabled=false`, the built-in preset is suppressed as a
+  conservative safety boundary.
+- Because the preset uses `npx -y`, the first run needs npm registry access
+  unless `chrome-devtools-mcp@0.20.0` is already cached locally.
+- The `chrome-devtools-mcp` version is pinned by OpenClaw. Future version bumps
+  happen in later OpenClaw PRs and releases.
+- If you need offline packaging, a custom channel, or a different version, set
+  `plugins.entries.acpx.config.mcpServers.chrome-devtools` explicitly instead
+  of using the built-in preset.
+
 ## Permission configuration
 
 ACP sessions run non-interactively — there is no TTY to approve or deny file-write and shell-exec permission prompts. The acpx plugin provides two config keys that control how permissions are handled:
