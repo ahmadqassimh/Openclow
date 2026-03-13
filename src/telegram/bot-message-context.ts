@@ -10,6 +10,8 @@ import { loadConfig } from "../config/config.js";
 import type { TelegramDirectConfig, TelegramGroupConfig } from "../config/types.js";
 import { logVerbose } from "../globals.js";
 import { recordChannelActivity } from "../infra/channel-activity.js";
+import { getQueueSize } from "../process/command-queue.js";
+import { CommandLane } from "../process/lanes.js";
 import { buildAgentSessionKey, deriveLastRoutePolicy } from "../routing/resolve-route.js";
 import { DEFAULT_ACCOUNT_ID, resolveThreadSessionKeys } from "../routing/session-key.js";
 import { withTelegramApiErrorLogging } from "./api-logging.js";
@@ -392,11 +394,19 @@ export const buildTelegramMessageContext = async ({
         })
       : null;
 
-  // When status reactions are enabled, setQueued() replaces the simple ack reaction
+  // When status reactions are enabled, setQueued() replaces the simple ack reaction.
+  // If the command queue already has active tasks, show 😴 (waiting) instead of
+  // jumping straight to 🤔 (thinking) — the waiting emoji transitions to thinking
+  // once the task actually starts executing.
   const ackReactionPromise = statusReactionController
     ? shouldAckReaction()
       ? Promise.resolve(statusReactionController.setQueued()).then(
-          () => true,
+          () => {
+            if (getQueueSize(CommandLane.Main) >= 1) {
+              void statusReactionController.setWaiting();
+            }
+            return true;
+          },
           () => false,
         )
       : null
