@@ -203,6 +203,20 @@ export function enqueueCommand<T>(
   return enqueueCommandInLane(CommandLane.Main, task, opts);
 }
 
+/**
+ * Returns the number of tasks waiting to execute (not yet started).
+ * Unlike getQueueSize, this excludes active tasks — useful for detecting
+ * real queue contention (i.e. the lane is at capacity).
+ */
+export function getQueuePendingCount(lane: string = CommandLane.Main) {
+  const resolved = lane.trim() || CommandLane.Main;
+  const state = queueState.lanes.get(resolved);
+  if (!state) {
+    return 0;
+  }
+  return state.queue.length;
+}
+
 export function getQueueSize(lane: string = CommandLane.Main) {
   const resolved = lane.trim() || CommandLane.Main;
   const state = queueState.lanes.get(resolved);
