@@ -169,6 +169,7 @@ function createChatEphemeralState(): ChatEphemeralState {
 }
 
 const vs = createChatEphemeralState();
+let latestChatAttachments: ChatAttachment[] = [];
 
 /**
  * Reset chat view ephemeral state when navigating away.
@@ -297,6 +298,30 @@ function generateAttachmentId(): string {
   return `att-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+function addFilesAsAttachments(files: File[], props: ChatProps) {
+  if (!props.onAttachmentsChange || files.length === 0) {
+    return;
+  }
+  for (const file of files) {
+    if (!file.type.startsWith("image/")) {
+      continue;
+    }
+    const reader = new FileReader();
+    reader.addEventListener("load", () => {
+      const dataUrl = reader.result as string;
+      const newAttachment: ChatAttachment = {
+        id: generateAttachmentId(),
+        dataUrl,
+        mimeType: file.type,
+      };
+      const nextAttachments = [...latestChatAttachments, newAttachment];
+      latestChatAttachments = nextAttachments;
+      props.onAttachmentsChange?.(nextAttachments);
+    });
+    reader.readAsDataURL(file);
+  }
+}
+
 function handlePaste(e: ClipboardEvent, props: ChatProps) {
   const items = e.clipboardData?.items;
   if (!items || !props.onAttachmentsChange) {
@@ -313,24 +338,38 @@ function handlePaste(e: ClipboardEvent, props: ChatProps) {
     return;
   }
   e.preventDefault();
-  for (const item of imageItems) {
-    const file = item.getAsFile();
-    if (!file) {
-      continue;
-    }
-    const reader = new FileReader();
-    reader.addEventListener("load", () => {
-      const dataUrl = reader.result as string;
-      const newAttachment: ChatAttachment = {
-        id: generateAttachmentId(),
-        dataUrl,
-        mimeType: file.type,
-      };
-      const current = props.attachments ?? [];
-      props.onAttachmentsChange?.([...current, newAttachment]);
-    });
-    reader.readAsDataURL(file);
+  const files = imageItems
+    .map((item) => item.getAsFile())
+    .filter((file): file is File => file !== null);
+  addFilesAsAttachments(files, props);
+}
+
+function handleDragOver(e: DragEvent) {
+  const types = e.dataTransfer?.types;
+  if (!types) {
+    return;
   }
+  if (Array.from(types).includes("Files")) {
+    e.preventDefault();
+  }
+}
+
+function handleDrop(e: DragEvent, props: ChatProps) {
+  const types = e.dataTransfer?.types;
+  if (!types || !Array.from(types).includes("Files")) {
+    return;
+  }
+  e.preventDefault();
+  e.stopPropagation();
+  const allFiles = Array.from(e.dataTransfer?.files ?? []);
+  if (allFiles.length === 0) {
+    return;
+  }
+  const files = allFiles.filter((file) => file.type.startsWith("image/"));
+  if (files.length === 0) {
+    return;
+  }
+  addFilesAsAttachments(files, props);
 }
 
 function handleFileSelect(e: Event, props: ChatProps) {
@@ -361,36 +400,6 @@ function handleFileSelect(e: Event, props: ChatProps) {
     reader.readAsDataURL(file);
   }
   input.value = "";
-}
-
-function handleDrop(e: DragEvent, props: ChatProps) {
-  e.preventDefault();
-  const files = e.dataTransfer?.files;
-  if (!files || !props.onAttachmentsChange) {
-    return;
-  }
-  const current = props.attachments ?? [];
-  const additions: ChatAttachment[] = [];
-  let pending = 0;
-  for (const file of files) {
-    if (!isSupportedChatAttachmentMimeType(file.type)) {
-      continue;
-    }
-    pending++;
-    const reader = new FileReader();
-    reader.addEventListener("load", () => {
-      additions.push({
-        id: generateAttachmentId(),
-        dataUrl: reader.result as string,
-        mimeType: file.type,
-      });
-      pending--;
-      if (pending === 0) {
-        props.onAttachmentsChange?.([...current, ...additions]);
-      }
-    });
-    reader.readAsDataURL(file);
-  }
 }
 
 function renderAttachmentPreview(props: ChatProps): TemplateResult | typeof nothing {
@@ -799,6 +808,7 @@ function renderSlashMenu(
 }
 
 export function renderChat(props: ChatProps) {
+  latestChatAttachments = props.attachments ?? [];
   const canCompose = props.connected;
   const isBusy = props.sending || props.stream !== null;
   const canAbort = Boolean(props.canAbort && props.onAbort);
@@ -1072,7 +1082,7 @@ export function renderChat(props: ChatProps) {
     <section
       class="card chat"
       @drop=${(e: DragEvent) => handleDrop(e, props)}
-      @dragover=${(e: DragEvent) => e.preventDefault()}
+      @dragover=${(e: DragEvent) => handleDragOver(e)}
     >
       ${props.disabledReason ? html`<div class="callout">${props.disabledReason}</div>` : nothing}
       ${props.error ? html`<div class="callout danger">${props.error}</div>` : nothing}
@@ -1202,6 +1212,8 @@ export function renderChat(props: ChatProps) {
           @keydown=${handleKeyDown}
           @input=${handleInput}
           @paste=${(e: ClipboardEvent) => handlePaste(e, props)}
+          @dragover=${(e: DragEvent) => handleDragOver(e)}
+          @drop=${(e: DragEvent) => handleDrop(e, props)}
           placeholder=${vs.sttRecording ? "Listening..." : placeholder}
           rows="1"
         ></textarea>
