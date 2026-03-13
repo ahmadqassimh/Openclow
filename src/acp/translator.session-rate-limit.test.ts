@@ -1,4 +1,5 @@
 import type {
+  AgentSideConnection,
   LoadSessionRequest,
   NewSessionRequest,
   PromptRequest,
@@ -69,7 +70,7 @@ async function createPromptHarness() {
   const request = vi.fn(async () => ({ ok: true })) as GatewayClient["request"];
   const sessionStore = createInMemorySessionStore();
   const agent = new AcpGatewayAgent(
-    connection as Parameters<typeof AcpGatewayAgent>[0],
+    connection as unknown as AgentSideConnection,
     createAcpGateway(request),
     { sessionStore },
   );
@@ -143,6 +144,7 @@ describe("acp final chat snapshots", () => {
     const { agent, updates, promptPromise, runId, sessionStore } = await createPromptHarness();
 
     await agent.handleGatewayEvent({
+      type: "event" as const,
       event: "chat",
       payload: {
         sessionKey: "prompt-session",
@@ -175,6 +177,7 @@ describe("acp final chat snapshots", () => {
     const { agent, updates, promptPromise, runId, sessionStore } = await createPromptHarness();
 
     await agent.handleGatewayEvent({
+      type: "event" as const,
       event: "chat",
       payload: {
         sessionKey: "prompt-session",
@@ -187,6 +190,7 @@ describe("acp final chat snapshots", () => {
     });
 
     await agent.handleGatewayEvent({
+      type: "event" as const,
       event: "chat",
       payload: {
         sessionKey: "prompt-session",
@@ -218,6 +222,7 @@ describe("acp final chat snapshots", () => {
     const { agent, updates, promptPromise, runId, sessionStore } = await createPromptHarness();
 
     await agent.handleGatewayEvent({
+      type: "event" as const,
       event: "chat",
       payload: {
         sessionKey: "prompt-session",
@@ -230,6 +235,7 @@ describe("acp final chat snapshots", () => {
     });
 
     await agent.handleGatewayEvent({
+      type: "event" as const,
       event: "chat",
       payload: {
         sessionKey: "prompt-session",
