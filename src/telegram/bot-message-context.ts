@@ -10,7 +10,7 @@ import { loadConfig } from "../config/config.js";
 import type { TelegramDirectConfig, TelegramGroupConfig } from "../config/types.js";
 import { logVerbose } from "../globals.js";
 import { recordChannelActivity } from "../infra/channel-activity.js";
-import { getQueuePendingCount } from "../process/command-queue.js";
+import { isLaneBacklogged } from "../process/command-queue.js";
 import { CommandLane } from "../process/lanes.js";
 import { buildAgentSessionKey, deriveLastRoutePolicy } from "../routing/resolve-route.js";
 import { DEFAULT_ACCOUNT_ID, resolveThreadSessionKeys } from "../routing/session-key.js";
@@ -395,15 +395,14 @@ export const buildTelegramMessageContext = async ({
       : null;
 
   // When status reactions are enabled, setQueued() replaces the simple ack reaction.
-  // If the command queue has pending tasks (lane at capacity), show 😴 (waiting)
-  // instead of jumping straight to 🤔 (thinking). Uses getQueuePendingCount
-  // (queue.length only) rather than getQueueSize (active + pending) to avoid
-  // false positives when maxConcurrent > 1 and the lane still has capacity.
+  // If the main lane is backlogged (pending tasks or all slots occupied), show
+  // 😴 (waiting) instead of jumping straight to 🤔 (thinking). This covers both
+  // queued entries and the saturated boundary case (active == maxConcurrent).
   const ackReactionPromise = statusReactionController
     ? shouldAckReaction()
       ? Promise.resolve(statusReactionController.setQueued()).then(
           () => {
-            if (getQueuePendingCount(CommandLane.Main) >= 1) {
+            if (isLaneBacklogged(CommandLane.Main)) {
               void statusReactionController.setWaiting();
             }
             return true;
