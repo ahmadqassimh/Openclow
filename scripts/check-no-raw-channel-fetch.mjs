@@ -55,6 +55,8 @@ const allowedRawFetchCallsites = new Set([
   "extensions/voice-call/src/providers/tts-openai.ts:122",
   "extensions/voice-call/src/providers/twilio/api.ts:23",
   "src/channels/telegram/api.ts:8",
+  "src/discord/monitor/gateway-plugin.ts:189",
+  "src/discord/monitor/gateway-plugin.ts:209",
   "src/discord/send.outbound.ts:363",
   "src/discord/voice-message.ts:264",
   "src/discord/voice-message.ts:308",
