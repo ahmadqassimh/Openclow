@@ -48,7 +48,9 @@ const [
 installProcessWarningFilter();
 
 const pickSendFn = (id: ChannelId, deps?: OutboundSendDeps) => {
-  return deps?.[id] as ((...args: unknown[]) => Promise<unknown>) | undefined;
+  return deps?.[id] as
+    | ((...args: unknown[]) => Promise<{ messageId: string; [k: string]: unknown }>)
+    | undefined;
 };
 
 const createStubOutbound = (

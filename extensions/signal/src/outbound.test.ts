@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { OpenClawConfig } from "../../../config/config.js";
-import { signalOutbound } from "./signal.js";
+import type { OpenClawConfig } from "../../../src/config/config.js";
+import { signalOutbound } from "./outbound.js";
 
 describe("signalOutbound", () => {
   const cfg: OpenClawConfig = {
