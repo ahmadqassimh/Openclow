@@ -181,9 +181,11 @@ export function isCompactionFailureError(errorMessage?: string): boolean {
 const ERROR_PAYLOAD_PREFIX_RE =
   /^(?:error|api\s*error|apierror|openai\s*error|anthropic\s*error|gateway\s*error)[:\s-]+/i;
 const FINAL_TAG_RE = /<\s*\/?\s*final\s*>/gi;
-const MODEL_SPECIAL_TOKEN_RE = /(?:#\+){2,}#?|\bassistant\s+to\s*=\s*\w+/gi;
-const MODEL_SPECIAL_MARKER_LINE_RE = /^\s*(?:(?:#\+){2,}#?|\bassistant\s+to\s*=\s*\w+)\s*$/i;
+const MODEL_SPECIAL_TOKEN_RE = /(?:#\+|\+#){2,}[+#]?|\bassistant\s+to\s*=\s*\w+/gi;
+const MODEL_SPECIAL_TOKEN_PRESENCE_RE = /(?:#\+|\+#){2,}[+#]?|\bassistant\s+to\s*=\s*\w+/i;
+const MODEL_SPECIAL_MARKER_LINE_RE = /^\s*(?:(?:#\+|\+#){2,}[+#]?|\bassistant\s+to\s*=\s*\w+)\s*$/i;
 const MODEL_SPECIAL_ROLE_LABEL_LINE_RE = /^\s*(?:user|system|assistant)\s*:\s*$/i;
+const MODEL_PROTOCOL_ONLY_REMAINDER_RE = /^NO_REPLY$/i;
 const ERROR_PREFIX_RE =
   /^(?:error|api\s*error|openai\s*error|anthropic\s*error|gateway\s*error|request failed|failed|exception)[:\s-]+/i;
 const CONTEXT_OVERFLOW_ERROR_HEAD_RE =
@@ -400,6 +402,28 @@ function stripSpecialMarkupFromText(text: string): string {
     return text;
   }
   const withoutFinalTags = text.replace(FINAL_TAG_RE, "");
+
+  const isLeakedSpecialMarkerContextLine = (line: string): boolean => {
+    if (!line) {
+      return false;
+    }
+    if (MODEL_SPECIAL_MARKER_LINE_RE.test(line)) {
+      return true;
+    }
+    if (!MODEL_SPECIAL_TOKEN_PRESENCE_RE.test(line)) {
+      return false;
+    }
+    const remainder = line.replace(MODEL_SPECIAL_TOKEN_RE, "").trim();
+    return remainder.length === 0 || MODEL_PROTOCOL_ONLY_REMAINDER_RE.test(remainder);
+  };
+
+  const stripLeakedSpecialMarkerTokens = (line: string): string => {
+    if (!isLeakedSpecialMarkerContextLine(line)) {
+      return line;
+    }
+    return line.replace(MODEL_SPECIAL_TOKEN_RE, "");
+  };
+
   const originalLines = withoutFinalTags.split(/\r?\n/);
   const withoutLeakedRoleLabels = originalLines
     .filter((line, index, lines) => {
@@ -412,12 +436,13 @@ function stripSpecialMarkupFromText(text: string): string {
         .find((entry) => entry.trim().length > 0);
       const nextNonEmpty = lines.slice(index + 1).find((entry) => entry.trim().length > 0);
       return !(
-        MODEL_SPECIAL_MARKER_LINE_RE.test(previousNonEmpty ?? "") ||
-        MODEL_SPECIAL_MARKER_LINE_RE.test(nextNonEmpty ?? "")
+        isLeakedSpecialMarkerContextLine(previousNonEmpty ?? "") ||
+        isLeakedSpecialMarkerContextLine(nextNonEmpty ?? "")
       );
     })
+    .map(stripLeakedSpecialMarkerTokens)
     .join("\n");
-  return withoutLeakedRoleLabels.replace(MODEL_SPECIAL_TOKEN_RE, "");
+  return withoutLeakedRoleLabels;
 }
 
 function collapseConsecutiveDuplicateBlocks(text: string): string {
