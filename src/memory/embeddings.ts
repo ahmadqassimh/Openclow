@@ -286,7 +286,7 @@ function getPluginEmbeddingProvidersSync(
 
   const normalized: Record<string, EmbeddingProvider> = {};
   for (const [key, provider] of Object.entries(providers)) {
-    normalized[key.toLowerCase()] = provider;
+    normalized[normalizeProviderId(key)] = provider;
   }
   return normalized;
 }

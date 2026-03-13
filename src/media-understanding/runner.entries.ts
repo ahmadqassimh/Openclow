@@ -446,9 +446,7 @@ export async function runProviderEntry(params: {
     pluginRegistry?.providers.some(
       (entry: { provider: { id: string; capabilities?: string[] } }) =>
         normalizeMediaProviderId(entry.provider.id) === providerId &&
-        entry.provider.capabilities?.some(
-          (c) => c === "image" || c === "audio" || c === "video" || c === "tts",
-        ),
+        entry.provider.capabilities?.some((c) => c === capability),
     ) ?? false;
 
   if (capability === "image") {
