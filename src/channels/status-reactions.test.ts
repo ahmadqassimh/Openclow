@@ -257,13 +257,19 @@ describe("createStatusReactionController", () => {
   it("should not trigger stall timers while in waiting state", async () => {
     const { calls, controller } = createEnabledController();
 
+    // Simulate real flow: setQueued (arms stall timers) then setWaiting (should clear them).
+    // Use advanceTimersByTimeAsync(0) to flush the immediate enqueue without firing stall timers.
+    void controller.setQueued();
+    await vi.advanceTimersByTimeAsync(0);
+
     void controller.setWaiting();
     await vi.advanceTimersByTimeAsync(DEFAULT_TIMING.debounceMs);
 
     // Waiting emoji should be set
     expect(calls).toContainEqual({ method: "set", emoji: DEFAULT_EMOJIS.waiting });
 
-    // Advance past stallSoftMs — stall should NOT fire during intentional queue-wait
+    // Advance past stallSoftMs — stall should NOT fire during intentional queue-wait,
+    // even though setQueued() armed stall timers before setWaiting() cleared them.
     await vi.advanceTimersByTimeAsync(DEFAULT_TIMING.stallSoftMs + 1000);
 
     const stallCalls = calls.filter((c) => c.emoji === DEFAULT_EMOJIS.stallSoft);

@@ -211,6 +211,20 @@ export function createStatusReactionController(params: {
   }
 
   /**
+   * Clear stall timers without restarting them (used by setWaiting).
+   */
+  function clearStallTimers(): void {
+    if (stallSoftTimer) {
+      clearTimeout(stallSoftTimer);
+      stallSoftTimer = null;
+    }
+    if (stallHardTimer) {
+      clearTimeout(stallHardTimer);
+      stallHardTimer = null;
+    }
+  }
+
+  /**
    * Reset stall timers (called on each phase change).
    */
   function resetStallTimers(): void {
@@ -308,8 +322,10 @@ export function createStatusReactionController(params: {
   }
 
   function setWaiting(): void {
-    // Skip stall reset: stall timers are only meaningful once execution begins,
+    // Clear any stall timers armed by prior states (e.g. setQueued) and skip
+    // resetting them — stall detection is only meaningful once execution begins,
     // not while intentionally waiting behind other queued tasks.
+    clearStallTimers();
     scheduleEmoji(emojis.waiting, { skipStallReset: true });
   }
 
