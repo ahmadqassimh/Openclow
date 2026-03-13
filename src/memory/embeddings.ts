@@ -1,9 +1,11 @@
 import fsSync from "node:fs";
 import type { Llama, LlamaEmbeddingContext, LlamaModel } from "node-llama-cpp";
+import { normalizeProviderId } from "../agents/model-selection.js";
 import type { OpenClawConfig } from "../config/config.js";
 import type { SecretInput } from "../config/types.secrets.js";
 import { formatErrorMessage } from "../infra/errors.js";
 import { resolveProxyFetchFromEnv } from "../infra/net/proxy-fetch.js";
+import { getPluginProvidersByCapability, type PluginProviderEntry } from "../plugins/runtime.js";
 import { resolveUserPath } from "../utils.js";
 import type { EmbeddingInput } from "./embedding-inputs.js";
 import { sanitizeAndNormalizeEmbedding } from "./embedding-vectors.js";
@@ -166,9 +168,6 @@ async function createLocalEmbeddingProvider(
   };
 }
 
-import { normalizeProviderId } from "../agents/model-selection.js";
-import { getPluginProvidersByCapability, type PluginProviderEntry } from "../plugins/runtime.js";
-
 function mapEmbeddingCapability(cap: string): cap is "embedding" {
   return cap === "embedding";
 }
@@ -237,7 +236,11 @@ function getPluginEmbeddingProvidersSync(
               timeoutMs: getEmbeddingTimeout(options),
               fetchFn,
             });
-            return result.embeddings[0];
+            const embedding = result.embeddings[0];
+            if (!embedding) {
+              throw new Error(`Plugin embedding provider ${p.id} returned empty embeddings array`);
+            }
+            return embedding;
           }
           throw new Error(
             `Plugin embedding provider ${p.id} does not implement embed or embedBatch`,
@@ -288,7 +291,7 @@ function getPluginEmbeddingProvidersSync(
   return normalized;
 }
 
-function getOrCreatePluginEmbeddingProviders(
+function getPluginEmbeddingProviders(
   options: EmbeddingProviderOptions,
 ): Record<string, EmbeddingProvider> {
   return getPluginEmbeddingProvidersSync(options);
@@ -300,7 +303,7 @@ export async function createEmbeddingProvider(
   const requestedProvider = options.provider;
   const fallback = options.fallback;
 
-  const pluginProviders = getOrCreatePluginEmbeddingProviders(options);
+  const pluginProviders = getPluginEmbeddingProviders(options);
   const normalizedRequested = requestedProvider.toLowerCase();
   if (pluginProviders[normalizedRequested]) {
     return { provider: pluginProviders[normalizedRequested], requestedProvider };
