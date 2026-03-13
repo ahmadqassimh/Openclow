@@ -1,5 +1,6 @@
 import { lookup as dnsLookupCb, type LookupAddress } from "node:dns";
 import { lookup as dnsLookup } from "node:dns/promises";
+import * as net from "node:net";
 import { Agent, EnvHttpProxyAgent, ProxyAgent, type Dispatcher } from "undici";
 import {
   extractEmbeddedIpv4FromIpv6,
@@ -345,11 +346,27 @@ export async function resolvePinnedHostname(
   return await resolvePinnedHostnameWithPolicy(hostname, { lookupFn });
 }
 
+function resolveProcessAutoSelectFamily(): boolean | undefined {
+  if (typeof net.getDefaultAutoSelectFamily !== "function") {
+    return undefined;
+  }
+  try {
+    return net.getDefaultAutoSelectFamily();
+  } catch {
+    return undefined;
+  }
+}
+
 function withPinnedLookup(
   lookup: PinnedHostname["lookup"],
   connect?: Record<string, unknown>,
 ): Record<string, unknown> {
-  return connect ? { ...connect, lookup } : { lookup };
+  const processAutoSelectFamily = resolveProcessAutoSelectFamily();
+  const defaultConnect: Record<string, unknown> =
+    processAutoSelectFamily === true ? { autoSelectFamilyAttemptTimeout: 300 } : {};
+
+  const mergedConnect = connect ? { ...defaultConnect, ...connect } : defaultConnect;
+  return { ...mergedConnect, lookup };
 }
 
 export function createPinnedDispatcher(
