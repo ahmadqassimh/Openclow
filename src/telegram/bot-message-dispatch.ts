@@ -23,6 +23,8 @@ import {
 import type { OpenClawConfig, ReplyToMode, TelegramAccountConfig } from "../config/types.js";
 import { danger, logVerbose } from "../globals.js";
 import { getAgentScopedMediaLocalRoots } from "../media/local-roots.js";
+import { isLaneBacklogged } from "../process/command-queue.js";
+import { CommandLane } from "../process/lanes.js";
 import type { RuntimeEnv } from "../runtime.js";
 import type { TelegramMessageContext } from "./bot-message-context.js";
 import type { TelegramBotOptions } from "./bot.js";
@@ -510,7 +512,10 @@ export const dispatchTelegramMessage = async ({
 
   let queuedFinal = false;
 
-  if (statusReactionController) {
+  // When backlogged, skip the eager setThinking — the waiting emoji should
+  // persist until execution actually starts. onReplyStart (below) fires after
+  // the task leaves the queue, providing the correct transition point.
+  if (statusReactionController && !isLaneBacklogged(CommandLane.Main)) {
     void statusReactionController.setThinking();
   }
 
@@ -661,6 +666,11 @@ export const dispatchTelegramMessage = async ({
       replyOptions: {
         skillFilter,
         disableBlockStreaming,
+        onReplyStart: statusReactionController
+          ? () => {
+              void statusReactionController.setThinking();
+            }
+          : undefined,
         onPartialReply:
           answerLane.stream || reasoningLane.stream
             ? (payload) =>
