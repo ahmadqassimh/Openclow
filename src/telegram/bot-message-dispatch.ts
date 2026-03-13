@@ -23,6 +23,8 @@ import {
 import type { OpenClawConfig, ReplyToMode, TelegramAccountConfig } from "../config/types.js";
 import { danger, logVerbose } from "../globals.js";
 import { getAgentScopedMediaLocalRoots } from "../media/local-roots.js";
+import { isLaneBacklogged } from "../process/command-queue.js";
+import { CommandLane } from "../process/lanes.js";
 import type { RuntimeEnv } from "../runtime.js";
 import type { TelegramMessageContext } from "./bot-message-context.js";
 import type { TelegramBotOptions } from "./bot.js";
@@ -510,7 +512,10 @@ export const dispatchTelegramMessage = async ({
 
   let queuedFinal = false;
 
-  if (statusReactionController) {
+  // When backlogged, skip the eager setThinking — the waiting emoji should
+  // persist until execution actually starts. onReplyStart (below) fires after
+  // the task leaves the queue, providing the correct transition point.
+  if (statusReactionController && !isLaneBacklogged(CommandLane.Main)) {
     void statusReactionController.setThinking();
   }
 
@@ -534,6 +539,16 @@ export const dispatchTelegramMessage = async ({
       dispatcherOptions: {
         ...prefixOptions,
         typingCallbacks,
+        // Transition waiting → thinking when the agent run actually starts.
+        // Placed in dispatcherOptions (not replyOptions) so it isn't overwritten
+        // by the typing-controller's onReplyStart merge in dispatch.ts:72-75.
+        // Composes with typingCallbacks.onReplyStart to preserve typing indicator.
+        onReplyStart: statusReactionController
+          ? () => {
+              void typingCallbacks?.onReplyStart?.();
+              void statusReactionController.setThinking();
+            }
+          : undefined,
         deliver: async (payload, info) => {
           if (info.kind === "final") {
             // Assistant callbacks are fire-and-forget; ensure queued boundary

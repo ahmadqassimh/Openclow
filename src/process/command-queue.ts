@@ -203,6 +203,20 @@ export function enqueueCommand<T>(
   return enqueueCommandInLane(CommandLane.Main, task, opts);
 }
 
+/**
+ * Returns true when a new task enqueued on this lane would have to wait
+ * before executing — either because tasks are already pending in the queue,
+ * or because all concurrency slots are occupied (saturated).
+ */
+export function isLaneBacklogged(lane: string = CommandLane.Main): boolean {
+  const resolved = lane.trim() || CommandLane.Main;
+  const state = queueState.lanes.get(resolved);
+  if (!state) {
+    return false;
+  }
+  return state.queue.length > 0 || state.activeTaskIds.size >= state.maxConcurrent;
+}
+
 export function getQueueSize(lane: string = CommandLane.Main) {
   const resolved = lane.trim() || CommandLane.Main;
   const state = queueState.lanes.get(resolved);
