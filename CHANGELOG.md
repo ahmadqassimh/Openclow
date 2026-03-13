@@ -11,6 +11,8 @@ Docs: https://docs.openclaw.ai
 - Android/chat settings: redesign the chat settings sheet with grouped device and media sections, refresh the Connect and Voice tabs, and tighten the chat composer/session header for a denser mobile layout. (#44894) Thanks @obviyus.
 - iOS/onboarding: add a first-run welcome pager before gateway setup, stop auto-opening the QR scanner, and show `/pair qr` instructions on the connect step. (#45054) Thanks @ngutman.
 - Docker/timezone override: add `OPENCLAW_TZ` so `docker-setup.sh` can pin gateway and CLI containers to a chosen IANA timezone instead of inheriting the daemon default. (#34119) Thanks @Lanfei.
+- Access policy/filesystem RWX: add `access-policy.json` sidecar for per-agent filesystem read/write/exec enforcement via macOS Seatbelt and Linux bwrap, with glob-pattern rules, deny lists, and longest-match precedence so agents can be scoped to specific directory trees.
+- Access policy: auto-expand bare directory rule paths to `/**` at load time so rules like `~/dev/openclaw` correctly protect all contents, not just the directory entry itself; emits a one-time diagnostic when a rule is corrected.
 
 ### Fixes
 
