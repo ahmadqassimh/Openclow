@@ -276,8 +276,12 @@ export const CronListParamsSchema = Type.Object(
 
 export const CronStatusParamsSchema = Type.Object({}, { additionalProperties: false });
 
+/** Optional stable job id: max 128 chars. Validation and UUID fallback for invalid ids happen in the service layer. */
+const CronJobIdSchema = Type.Optional(Type.String({ maxLength: 128 }));
+
 export const CronAddParamsSchema = Type.Object(
   {
+    id: CronJobIdSchema,
     name: NonEmptyString,
     ...CronCommonOptionalFields,
     schedule: CronScheduleSchema,
