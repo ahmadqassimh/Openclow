@@ -3,16 +3,14 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { runCommandWithTimeout } from "../process/exec.js";
+import { expectSingleNpmInstallIgnoreScriptsCall } from "../test-utils/exec-assertions.js";
 import { installPackageDir } from "./install-package-dir.js";
 
-vi.mock("../process/exec.js", async () => {
-  const actual = await vi.importActual<typeof import("../process/exec.js")>("../process/exec.js");
-  return {
-    ...actual,
-    runCommandWithTimeout: vi.fn(actual.runCommandWithTimeout),
-  };
-});
+const runCommandWithTimeoutMock = vi.fn();
+
+vi.mock("../process/exec.js", () => ({
+  runCommandWithTimeout: (...args: unknown[]) => runCommandWithTimeoutMock(...args),
+}));
 
 async function listMatchingDirs(root: string, prefix: string): Promise<string[]> {
   const entries = await fs.readdir(root, { withFileTypes: true });
@@ -92,6 +90,7 @@ describe("installPackageDir", () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
+    runCommandWithTimeoutMock.mockReset();
     if (fixtureRoot) {
       await fs.rm(fixtureRoot, { recursive: true, force: true });
       fixtureRoot = "";
@@ -178,6 +177,54 @@ describe("installPackageDir", () => {
     ).resolves.toHaveLength(0);
     const backupRoot = path.join(installBaseDir, ".openclaw-install-backups");
     await expect(fs.readdir(backupRoot)).resolves.toHaveLength(0);
+  });
+
+  it("only omits dev dependencies during staged npm installs", async () => {
+    fixtureRoot = await fs.mkdtemp(path.join(os.tmpdir(), "openclaw-install-package-dir-"));
+    const installBaseDir = path.join(fixtureRoot, "plugins");
+    const sourceDir = path.join(fixtureRoot, "source");
+    const targetDir = path.join(installBaseDir, "demo");
+    await fs.mkdir(sourceDir, { recursive: true });
+    await fs.writeFile(
+      path.join(sourceDir, "package.json"),
+      JSON.stringify(
+        {
+          name: "demo-plugin",
+          version: "1.0.0",
+          dependencies: { react: "18.3.1" },
+          peerDependencies: { "react-dom": "18.3.1" },
+          devDependencies: { typescript: "5.8.2", "@openclaw/workspace-only": "workspace:*" },
+        },
+        null,
+        2,
+      ),
+    );
+    runCommandWithTimeoutMock.mockResolvedValue({
+      stdout: "",
+      stderr: "",
+      code: 0,
+      signal: null,
+      killed: false,
+    });
+
+    const result = await installPackageDir({
+      sourceDir,
+      targetDir,
+      mode: "install",
+      timeoutMs: 1_000,
+      copyErrorPrefix: "failed to copy plugin",
+      hasDeps: true,
+      depsLogMessage: "Installing deps…",
+    });
+
+    expect(result).toEqual({ ok: true });
+    expectSingleNpmInstallIgnoreScriptsCall({
+      calls: runCommandWithTimeoutMock.mock.calls as Array<[unknown, { cwd?: string } | undefined]>,
+      expectedTargetDir: targetDir,
+    });
+    await expect(fs.readFile(path.join(targetDir, "package.json"), "utf8")).resolves.toContain(
+      '"peerDependencies"',
+    );
   });
 
   it("aborts without outside writes when the install base is rebound before publish", async () => {
@@ -271,50 +318,5 @@ describe("installPackageDir", () => {
     });
     const backupRoot = path.join(preservedInstallRoot, ".openclaw-install-backups");
     await expect(fs.readdir(backupRoot)).resolves.toHaveLength(1);
-  });
-
-  it("installs peer dependencies for isolated plugin package installs", async () => {
-    fixtureRoot = await fs.mkdtemp(path.join(os.tmpdir(), "openclaw-install-package-dir-"));
-    const sourceDir = path.join(fixtureRoot, "source");
-    const targetDir = path.join(fixtureRoot, "plugins", "demo");
-    await fs.mkdir(sourceDir, { recursive: true });
-    await fs.writeFile(
-      path.join(sourceDir, "package.json"),
-      JSON.stringify({
-        name: "demo-plugin",
-        version: "1.0.0",
-        dependencies: {
-          zod: "^4.0.0",
-        },
-      }),
-      "utf-8",
-    );
-
-    vi.mocked(runCommandWithTimeout).mockResolvedValue({
-      stdout: "",
-      stderr: "",
-      code: 0,
-      signal: null,
-      killed: false,
-      termination: "exit",
-    });
-
-    const result = await installPackageDir({
-      sourceDir,
-      targetDir,
-      mode: "install",
-      timeoutMs: 1_000,
-      copyErrorPrefix: "failed to copy plugin",
-      hasDeps: true,
-      depsLogMessage: "Installing deps…",
-    });
-
-    expect(result).toEqual({ ok: true });
-    expect(vi.mocked(runCommandWithTimeout)).toHaveBeenCalledWith(
-      ["npm", "install", "--omit=dev", "--silent", "--ignore-scripts"],
-      expect.objectContaining({
-        cwd: expect.stringContaining(".openclaw-install-stage-"),
-      }),
-    );
   });
 });

@@ -254,17 +254,17 @@ describe("resolveGatewayRuntimeConfig", () => {
     const cases = [
       {
         name: "resolves strict transport security headers from config",
-        strictTransportSecurity: "  max-age=31536000; includeSubDomains  ",
+        strictTransportSecurity: "  max-age=31536000; includeSubDomains  " as string | false,
         expected: "max-age=31536000; includeSubDomains",
       },
       {
         name: "does not set strict transport security when explicitly disabled",
-        strictTransportSecurity: false,
+        strictTransportSecurity: false as string | false,
         expected: undefined,
       },
       {
         name: "does not set strict transport security when the value is blank",
-        strictTransportSecurity: "   ",
+        strictTransportSecurity: "   " as string | false,
         expected: undefined,
       },
     ] satisfies ReadonlyArray<{

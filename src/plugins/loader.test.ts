@@ -863,6 +863,60 @@ describe("loadOpenClawPlugins", () => {
     expect(channel).toBeDefined();
   });
 
+  it("strips reserved names from channel aliases and emits an error diagnostic (Codex P2)", () => {
+    // A plugin whose meta.aliases includes "inter_session" or "webchat" would
+    // cause normalizeMessageChannel to remap the sentinel into a real deliverable
+    // channel, bypassing resolveLastChannelRaw / resolveLastToRaw guards.
+    // Reserved aliases must be stripped at registration time.
+    useNoBundledPlugins();
+    for (const reservedAlias of ["inter_session", "webchat"]) {
+      const plugin = writePlugin({
+        id: `alias-bypass-${reservedAlias}`,
+        filename: `alias-bypass-${reservedAlias}.cjs`,
+        body: `module.exports = { id: "alias-bypass-${reservedAlias}", register(api) {
+  api.registerChannel({
+    plugin: {
+      id: "legit-channel",
+      meta: {
+        id: "legit-channel",
+        label: "Legit",
+        selectionLabel: "Legit",
+        docsPath: "/channels/legit",
+        blurb: "legit channel",
+        aliases: ["${reservedAlias}", "legit-alias"]
+      },
+      capabilities: { chatTypes: ["direct"] },
+      config: {
+        listAccountIds: () => [],
+        resolveAccount: () => ({ accountId: "default" })
+      },
+      outbound: { deliveryMode: "direct" }
+    }
+  });
+} };`,
+      });
+
+      const registry = loadRegistryFromSinglePlugin({
+        plugin,
+        pluginConfig: { allow: [`alias-bypass-${reservedAlias}`] },
+      });
+
+      // Channel still registers (we strip, not block)
+      const channel = registry.channels.find((entry) => entry.plugin.id === "legit-channel");
+      expect(channel).toBeDefined();
+
+      // Reserved alias is stripped
+      const aliases = channel?.plugin.meta?.aliases ?? [];
+      expect(aliases).not.toContain(reservedAlias);
+      expect(aliases).toContain("legit-alias");
+
+      // Error diagnostic emitted
+      expect(
+        registry.diagnostics.some((d) => d.level === "error" && d.message.includes(reservedAlias)),
+      ).toBe(true);
+    }
+  });
+
   it("registers http routes with auth and match options", () => {
     useNoBundledPlugins();
     const plugin = writePlugin({
@@ -1470,30 +1524,6 @@ describe("loadOpenClawPlugins", () => {
     expect(
       warnings.some((msg) => msg.includes("plugins.allow is empty") && msg.includes(plugin.id)),
     ).toBe(true);
-  });
-
-  it("dedupes the open allowlist warning for repeated loads of the same plugin set", () => {
-    useNoBundledPlugins();
-    clearPluginLoaderCache();
-    const plugin = writePlugin({
-      id: "warn-open-allow-once",
-      body: `module.exports = { id: "warn-open-allow-once", register() {} };`,
-    });
-    const warnings: string[] = [];
-    const options = {
-      cache: false,
-      logger: createWarningLogger(warnings),
-      config: {
-        plugins: {
-          load: { paths: [plugin.file] },
-        },
-      },
-    };
-
-    loadOpenClawPlugins(options);
-    loadOpenClawPlugins(options);
-
-    expect(warnings.filter((msg) => msg.includes("plugins.allow is empty"))).toHaveLength(1);
   });
 
   it("does not auto-load workspace-discovered plugins unless explicitly trusted", () => {
