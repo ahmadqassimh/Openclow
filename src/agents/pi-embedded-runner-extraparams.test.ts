@@ -116,6 +116,49 @@ describe("resolveExtraParams", () => {
     });
   });
 
+  it("uses provider model params as base, overridden by agents.defaults.models and agent params", () => {
+    const result = resolveExtraParams({
+      cfg: {
+        models: {
+          providers: {
+            customProvider: {
+              baseUrl: "https://api.example.com",
+              models: [
+                {
+                  id: "my-model",
+                  name: "My Model",
+                  reasoning: false,
+                  input: ["text"],
+                  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+                  contextWindow: 4096,
+                  maxTokens: 2048,
+                  params: { temperature: 0.8 },
+                },
+              ],
+            },
+          },
+        },
+        agents: {
+          defaults: {
+            models: {
+              "customProvider/my-model": {
+                params: { temperature: 0.5 },
+              },
+            },
+          },
+          list: [{ id: "main", params: { temperature: 0.3 } }],
+        },
+      },
+      provider: "customProvider",
+      modelId: "my-model",
+      agentId: "main",
+    });
+
+    expect(result).toEqual({
+      temperature: 0.3,
+    });
+  });
+
   it("preserves higher-precedence agent parallelToolCalls override across alias styles", () => {
     const result = resolveExtraParams({
       cfg: {
