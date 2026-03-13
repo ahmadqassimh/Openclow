@@ -539,6 +539,14 @@ export const dispatchTelegramMessage = async ({
       dispatcherOptions: {
         ...prefixOptions,
         typingCallbacks,
+        // Transition waiting → thinking when the agent run actually starts.
+        // Placed in dispatcherOptions (not replyOptions) so it isn't overwritten
+        // by the typing-controller's onReplyStart merge in dispatch.ts:72-75.
+        onReplyStart: statusReactionController
+          ? () => {
+              void statusReactionController.setThinking();
+            }
+          : undefined,
         deliver: async (payload, info) => {
           if (info.kind === "final") {
             // Assistant callbacks are fire-and-forget; ensure queued boundary
@@ -666,11 +674,6 @@ export const dispatchTelegramMessage = async ({
       replyOptions: {
         skillFilter,
         disableBlockStreaming,
-        onReplyStart: statusReactionController
-          ? () => {
-              void statusReactionController.setThinking();
-            }
-          : undefined,
         onPartialReply:
           answerLane.stream || reasoningLane.stream
             ? (payload) =>
