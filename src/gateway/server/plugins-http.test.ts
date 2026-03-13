@@ -105,18 +105,19 @@ describe("createGatewayPluginRequestHandler", () => {
     const subagent = await createSubagentRuntime();
     const log = createPluginLog();
     const handler = createGatewayPluginRequestHandler({
-      registry: createTestRegistry({
-        httpRoutes: [
-          createRoute({
-            path: "/hook",
-            auth: "plugin",
-            handler: async (_req, _res) => {
-              await subagent.deleteSession({ sessionKey: "agent:main:subagent:child" });
-              return true;
-            },
-          }),
-        ],
-      }),
+      getRegistry: () =>
+        createTestRegistry({
+          httpRoutes: [
+            createRoute({
+              path: "/hook",
+              auth: "plugin",
+              handler: async (_req, _res) => {
+                await subagent.deleteSession({ sessionKey: "agent:main:subagent:child" });
+                return true;
+              },
+            }),
+          ],
+        }),
       log,
     });
 
@@ -136,10 +137,36 @@ describe("createGatewayPluginRequestHandler", () => {
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining("missing scope: operator.admin"));
   });
 
+  it("uses the registry returned at request time, not at construction time", async () => {
+    const log = createPluginLog();
+    let currentRegistry = createTestRegistry(); // initially empty — no routes
+    const handler = createGatewayPluginRequestHandler({
+      getRegistry: () => currentRegistry,
+      log,
+    });
+
+    // First request: no routes registered → should not handle
+    const { res: res1 } = makeMockHttpResponse();
+    const handled1 = await handler({ url: "/hook" } as IncomingMessage, res1);
+    expect(handled1).toBe(false);
+
+    // Simulate a config reload that adds a route
+    const routeHandler = vi.fn(async () => true);
+    currentRegistry = createTestRegistry({
+      httpRoutes: [createRoute({ path: "/hook", handler: routeHandler })],
+    });
+
+    // Second request: route now exists → should handle
+    const { res: res2 } = makeMockHttpResponse();
+    const handled2 = await handler({ url: "/hook" } as IncomingMessage, res2);
+    expect(handled2).toBe(true);
+    expect(routeHandler).toHaveBeenCalledOnce();
+  });
+
   it("returns false when no routes are registered", async () => {
     const log = createPluginLog();
     const handler = createGatewayPluginRequestHandler({
-      registry: createTestRegistry(),
+      getRegistry: () => createTestRegistry(),
       log,
     });
     const { res } = makeMockHttpResponse();
@@ -152,9 +179,10 @@ describe("createGatewayPluginRequestHandler", () => {
       res.statusCode = 200;
     });
     const handler = createGatewayPluginRequestHandler({
-      registry: createTestRegistry({
-        httpRoutes: [createRoute({ path: "/demo", handler: routeHandler })],
-      }),
+      getRegistry: () =>
+        createTestRegistry({
+          httpRoutes: [createRoute({ path: "/demo", handler: routeHandler })],
+        }),
       log: createPluginLog(),
     });
 
@@ -170,12 +198,13 @@ describe("createGatewayPluginRequestHandler", () => {
     });
     const prefixHandler = vi.fn(async () => true);
     const handler = createGatewayPluginRequestHandler({
-      registry: createTestRegistry({
-        httpRoutes: [
-          createRoute({ path: "/api", match: "prefix", handler: prefixHandler }),
-          createRoute({ path: "/api/demo", match: "exact", handler: exactHandler }),
-        ],
-      }),
+      getRegistry: () =>
+        createTestRegistry({
+          httpRoutes: [
+            createRoute({ path: "/api", match: "prefix", handler: prefixHandler }),
+            createRoute({ path: "/api/demo", match: "exact", handler: exactHandler }),
+          ],
+        }),
       log: createPluginLog(),
     });
 
@@ -190,12 +219,13 @@ describe("createGatewayPluginRequestHandler", () => {
     const first = vi.fn(async () => false);
     const second = vi.fn(async () => true);
     const handler = createGatewayPluginRequestHandler({
-      registry: createTestRegistry({
-        httpRoutes: [
-          createRoute({ path: "/hook", match: "exact", handler: first }),
-          createRoute({ path: "/hook", match: "prefix", handler: second }),
-        ],
-      }),
+      getRegistry: () =>
+        createTestRegistry({
+          httpRoutes: [
+            createRoute({ path: "/hook", match: "exact", handler: first }),
+            createRoute({ path: "/hook", match: "prefix", handler: second }),
+          ],
+        }),
       log: createPluginLog(),
     });
 
@@ -210,22 +240,23 @@ describe("createGatewayPluginRequestHandler", () => {
     const exactPluginHandler = vi.fn(async () => false);
     const prefixGatewayHandler = vi.fn(async () => true);
     const handler = createGatewayPluginRequestHandler({
-      registry: createTestRegistry({
-        httpRoutes: [
-          createRoute({
-            path: "/plugin/secure/report",
-            match: "exact",
-            auth: "plugin",
-            handler: exactPluginHandler,
-          }),
-          createRoute({
-            path: "/plugin/secure",
-            match: "prefix",
-            auth: "gateway",
-            handler: prefixGatewayHandler,
-          }),
-        ],
-      }),
+      getRegistry: () =>
+        createTestRegistry({
+          httpRoutes: [
+            createRoute({
+              path: "/plugin/secure/report",
+              match: "exact",
+              auth: "plugin",
+              handler: exactPluginHandler,
+            }),
+            createRoute({
+              path: "/plugin/secure",
+              match: "prefix",
+              auth: "gateway",
+              handler: prefixGatewayHandler,
+            }),
+          ],
+        }),
       log: createPluginLog(),
     });
 
@@ -247,22 +278,23 @@ describe("createGatewayPluginRequestHandler", () => {
     const exactPluginHandler = vi.fn(async () => false);
     const prefixGatewayHandler = vi.fn(async () => true);
     const handler = createGatewayPluginRequestHandler({
-      registry: createTestRegistry({
-        httpRoutes: [
-          createRoute({
-            path: "/plugin/secure/report",
-            match: "exact",
-            auth: "plugin",
-            handler: exactPluginHandler,
-          }),
-          createRoute({
-            path: "/plugin/secure",
-            match: "prefix",
-            auth: "gateway",
-            handler: prefixGatewayHandler,
-          }),
-        ],
-      }),
+      getRegistry: () =>
+        createTestRegistry({
+          httpRoutes: [
+            createRoute({
+              path: "/plugin/secure/report",
+              match: "exact",
+              auth: "plugin",
+              handler: exactPluginHandler,
+            }),
+            createRoute({
+              path: "/plugin/secure",
+              match: "prefix",
+              auth: "gateway",
+              handler: prefixGatewayHandler,
+            }),
+          ],
+        }),
       log: createPluginLog(),
     });
 
@@ -285,9 +317,10 @@ describe("createGatewayPluginRequestHandler", () => {
       res.statusCode = 200;
     });
     const handler = createGatewayPluginRequestHandler({
-      registry: createTestRegistry({
-        httpRoutes: [createRoute({ path: "/api/demo", handler: routeHandler })],
-      }),
+      getRegistry: () =>
+        createTestRegistry({
+          httpRoutes: [createRoute({ path: "/api/demo", handler: routeHandler })],
+        }),
       log: createPluginLog(),
     });
 
@@ -300,16 +333,17 @@ describe("createGatewayPluginRequestHandler", () => {
   it("logs and responds with 500 when a route throws", async () => {
     const log = createPluginLog();
     const handler = createGatewayPluginRequestHandler({
-      registry: createTestRegistry({
-        httpRoutes: [
-          createRoute({
-            path: "/boom",
-            handler: async () => {
-              throw new Error("boom");
-            },
-          }),
-        ],
-      }),
+      getRegistry: () =>
+        createTestRegistry({
+          httpRoutes: [
+            createRoute({
+              path: "/boom",
+              handler: async () => {
+                throw new Error("boom");
+              },
+            }),
+          ],
+        }),
       log,
     });
 
