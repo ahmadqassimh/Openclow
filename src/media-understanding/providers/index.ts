@@ -89,7 +89,9 @@ export function buildMediaUnderstandingRegistry(
       ? {
           ...existing,
           ...provider,
-          capabilities: provider.capabilities ?? existing.capabilities,
+          capabilities: provider.capabilities
+            ? [...new Set([...(existing.capabilities || []), ...provider.capabilities])]
+            : existing.capabilities,
         }
       : provider;
     registry.set(normalizedKey, merged);
@@ -103,7 +105,9 @@ export function buildMediaUnderstandingRegistry(
         ? {
             ...existing,
             ...provider,
-            capabilities: provider.capabilities ?? existing.capabilities,
+            capabilities: provider.capabilities
+              ? [...new Set([...(existing.capabilities || []), ...provider.capabilities])]
+              : existing.capabilities,
           }
         : provider;
       registry.set(normalizedKey, merged);
