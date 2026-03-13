@@ -542,8 +542,10 @@ export const dispatchTelegramMessage = async ({
         // Transition waiting → thinking when the agent run actually starts.
         // Placed in dispatcherOptions (not replyOptions) so it isn't overwritten
         // by the typing-controller's onReplyStart merge in dispatch.ts:72-75.
+        // Composes with typingCallbacks.onReplyStart to preserve typing indicator.
         onReplyStart: statusReactionController
           ? () => {
+              void typingCallbacks?.onReplyStart?.();
               void statusReactionController.setThinking();
             }
           : undefined,
