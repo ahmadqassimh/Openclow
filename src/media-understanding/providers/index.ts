@@ -116,6 +116,7 @@ export function buildMediaUnderstandingRegistry(
   return registry;
 }
 
+// Async variant reserved for future lazy plugin loading
 export async function buildMediaUnderstandingRegistryAsync(
   overrides?: Record<string, MediaUnderstandingProvider>,
 ): Promise<Map<string, MediaUnderstandingProvider>> {

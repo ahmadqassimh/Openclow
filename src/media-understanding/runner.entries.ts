@@ -548,7 +548,7 @@ export async function runProviderEntry(params: {
     if (!provider.transcribeAudio) {
       throw new Error(`Audio transcription provider "${providerId}" not available.`);
     }
-    const transcribeAudio = provider.transcribeAudio;
+    const _transcribeAudio = provider.transcribeAudio;
     const media = await params.cache.getBuffer({
       attachmentIndex: params.attachmentIndex,
       maxBytes,
@@ -581,8 +581,7 @@ export async function runProviderEntry(params: {
 
     let audioResult: { text: string; model?: string };
 
-    const usePlugin = isPluginProvider && provider.transcribeAudio;
-    const transcribeFn = usePlugin ? provider.transcribeAudio : transcribeAudio;
+    const transcribeFn = provider.transcribeAudio;
     audioResult = await executeWithApiKeyRotation({
       provider: providerId,
       apiKeys,
@@ -614,7 +613,7 @@ export async function runProviderEntry(params: {
   if (!provider.describeVideo) {
     throw new Error(`Video understanding provider "${providerId}" not available.`);
   }
-  const describeVideo = provider.describeVideo;
+  const _describeVideo = provider.describeVideo;
   const media = await params.cache.getBuffer({
     attachmentIndex: params.attachmentIndex,
     maxBytes,
@@ -647,8 +646,7 @@ export async function runProviderEntry(params: {
 
   let videoResult: { text: string; model?: string };
 
-  const usePlugin = isPluginProvider && provider.describeVideo;
-  const describeVideoFn = usePlugin ? provider.describeVideo : describeVideo;
+  const describeVideoFn = provider.describeVideo;
   videoResult = await executeWithApiKeyRotation({
     provider: providerId,
     apiKeys,

@@ -338,12 +338,6 @@ export async function createEmbeddingProvider(
     provider === "local" ? formatLocalSetupError(err) : formatErrorMessage(err);
 
   if (requestedProvider === "auto") {
-    const pluginProviderKeys = Object.keys(pluginProviders);
-    if (pluginProviderKeys.length > 0) {
-      const firstPlugin = pluginProviders[pluginProviderKeys[0]];
-      return { provider: firstPlugin, requestedProvider };
-    }
-
     const missingKeyErrors: string[] = [];
     let localError: string | null = null;
 
@@ -362,15 +356,14 @@ export async function createEmbeddingProvider(
         return { ...result, requestedProvider };
       } catch (err) {
         const message = formatPrimaryError(err, provider);
-        if (isMissingApiKeyError(err)) {
-          missingKeyErrors.push(message);
-          continue;
-        }
-        // Non-auth errors (e.g., network) are still fatal
-        const wrapped = new Error(message) as Error & { cause?: unknown };
-        wrapped.cause = err;
-        throw wrapped;
+        missingKeyErrors.push(message);
       }
+    }
+
+    const pluginProviderKeys = Object.keys(pluginProviders);
+    if (pluginProviderKeys.length > 0) {
+      const firstPlugin = pluginProviders[pluginProviderKeys[0]];
+      return { provider: firstPlugin, requestedProvider };
     }
 
     // All providers failed due to missing API keys - return null provider for FTS-only mode

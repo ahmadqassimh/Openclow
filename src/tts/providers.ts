@@ -49,6 +49,7 @@ export function buildTtsProviderRegistry(
   return registry;
 }
 
+// Async variant reserved for future lazy plugin loading
 export async function buildTtsProviderRegistryAsync(
   overrides?: Record<string, TtsProvider>,
 ): Promise<TtsProviderRegistry> {
