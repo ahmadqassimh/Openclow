@@ -80,8 +80,9 @@ describe("plugin-sdk subpath exports", () => {
   });
 
   it("exports iMessage helpers", () => {
-    expect(typeof imessageSdk.resolveIMessageAccount).toBe("function");
-    expect(typeof imessageSdk.imessageOnboardingAdapter).toBe("object");
+    // iMessage-specific functions (resolveIMessageAccount, imessageOnboardingAdapter) moved to extensions/imessage/src/
+    expect(typeof imessageSdk.IMessageConfigSchema).toBe("object");
+    expect(typeof imessageSdk.resolveChannelMediaMaxBytes).toBe("function");
   });
 
   it("exports WhatsApp helpers", () => {
