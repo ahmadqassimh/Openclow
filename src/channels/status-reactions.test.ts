@@ -254,6 +254,22 @@ describe("createStatusReactionController", () => {
     expect(setCalls).toContainEqual({ method: "set", emoji: DEFAULT_EMOJIS.thinking });
   });
 
+  it("should not trigger stall timers while in waiting state", async () => {
+    const { calls, controller } = createEnabledController();
+
+    void controller.setWaiting();
+    await vi.advanceTimersByTimeAsync(DEFAULT_TIMING.debounceMs);
+
+    // Waiting emoji should be set
+    expect(calls).toContainEqual({ method: "set", emoji: DEFAULT_EMOJIS.waiting });
+
+    // Advance past stallSoftMs — stall should NOT fire during intentional queue-wait
+    await vi.advanceTimersByTimeAsync(DEFAULT_TIMING.stallSoftMs + 1000);
+
+    const stallCalls = calls.filter((c) => c.emoji === DEFAULT_EMOJIS.stallSoft);
+    expect(stallCalls).toHaveLength(0);
+  });
+
   it("should ignore setWaiting after terminal states (done/error)", async () => {
     const { calls, controller } = createEnabledController();
 

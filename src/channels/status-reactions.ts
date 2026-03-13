@@ -308,7 +308,9 @@ export function createStatusReactionController(params: {
   }
 
   function setWaiting(): void {
-    scheduleEmoji(emojis.waiting);
+    // Skip stall reset: stall timers are only meaningful once execution begins,
+    // not while intentionally waiting behind other queued tasks.
+    scheduleEmoji(emojis.waiting, { skipStallReset: true });
   }
 
   function setThinking(): void {
