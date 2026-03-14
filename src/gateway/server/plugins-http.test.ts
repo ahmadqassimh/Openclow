@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { describe, expect, it, vi } from "vitest";
+import { registerPluginHttpRoute } from "../../plugins/http-registry.js";
+import { setActivePluginRegistry } from "../../plugins/runtime.js";
 import type { PluginRuntime } from "../../plugins/runtime/types.js";
 import type { GatewayRequestContext, GatewayRequestOptions } from "../server-methods/types.js";
 import { makeMockHttpResponse } from "../test-http-response.js";
@@ -281,6 +283,45 @@ describe("createGatewayPluginRequestHandler", () => {
     const handled = await handler({ url: "/API//demo" } as IncomingMessage, res);
     expect(handled).toBe(true);
     expect(routeHandler).toHaveBeenCalledTimes(1);
+  });
+
+  it("sees routes added to the active registry after a reload replaces it", async () => {
+    // Simulate gateway startup: handler is created with registry A.
+    const registryA = createTestRegistry({
+      httpRoutes: [createRoute({ path: "/existing", auth: "plugin" })],
+    });
+    setActivePluginRegistry(registryA);
+    const handler = createGatewayPluginRequestHandler({
+      registry: registryA,
+      log: createPluginLog(),
+    });
+
+    // Simulate a config reload that replaces the active registry with a new
+    // object (registry B). This is what loadOpenClawPlugins does on reload.
+    const registryB = createTestRegistry({
+      httpRoutes: [createRoute({ path: "/existing", auth: "plugin" })],
+    });
+    setActivePluginRegistry(registryB);
+
+    // Simulate a channel provider registering a webhook route after reload.
+    // registerPluginHttpRoute falls back to requireActivePluginRegistry(),
+    // which now returns registry B. The handler still holds registry A.
+    const lateHandler = vi.fn(async () => true);
+    const unregister = registerPluginHttpRoute({
+      path: "/late-webhook",
+      handler: lateHandler,
+      auth: "plugin",
+      match: "exact",
+      pluginId: "late-plugin",
+      source: "test",
+    });
+
+    const { res } = makeMockHttpResponse();
+    const handled = await handler({ url: "/late-webhook" } as IncomingMessage, res);
+    expect(handled).toBe(true);
+    expect(lateHandler).toHaveBeenCalledTimes(1);
+
+    unregister();
   });
 
   it("logs and responds with 500 when a route throws", async () => {
