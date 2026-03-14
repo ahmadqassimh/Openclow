@@ -20,8 +20,8 @@ Status: legacy external CLI integration. Gateway spawns `imsg rpc` and communica
   <Card title="BlueBubbles (recommended)" icon="message-circle" href="/channels/bluebubbles">
     Preferred iMessage path for new setups.
   </Card>
-  <Card title="iMessage Relay (cloud)" icon="cloud">
-    For Linux/VPS deployments. Uses Claw Messenger relay with Linq Partner API - no Mac required.
+  <Card title="iMessage Relay (cloud)" icon="cloud" href="#cloud-relay-linuxvps">
+    For Linux/VPS deployments. Uses Claw Messenger relay with Apple Business Connect API - no Mac required.
   </Card>
   <Card title="Pairing" icon="link" href="/channels/pairing">
     iMessage DMs default to pairing mode.
@@ -122,7 +122,7 @@ exec ssh -T gateway-host imsg "$@"
     <Steps>
       <Step title="Sign up for Claw Messenger">
 
-Visit [clawmessenger.com](https://clawmessenger.com) to create an account. The relay uses the Linq Partner API to send iMessages from a dedicated phone number.
+Visit [clawmessenger.com](https://clawmessenger.com) to create an account. The relay uses Apple Business Connect API to send iMessages from a dedicated phone number.
 
       </Step>
       <Step title="Configure OpenClaw">
