@@ -3,15 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const fetchWithTimeoutMock = vi.fn();
 const resolveFetchMock = vi.fn();
 
-vi.mock("../infra/fetch.js", () => ({
+vi.mock("../../../src/infra/fetch.js", () => ({
   resolveFetch: (...args: unknown[]) => resolveFetchMock(...args),
 }));
 
-vi.mock("../infra/secure-random.js", () => ({
+vi.mock("../../../src/infra/secure-random.js", () => ({
   generateSecureUuid: () => "test-id",
 }));
 
-vi.mock("../utils/fetch-timeout.js", () => ({
+vi.mock("../../../src/utils/fetch-timeout.js", () => ({
   fetchWithTimeout: (...args: unknown[]) => fetchWithTimeoutMock(...args),
 }));
 

@@ -74,8 +74,9 @@ describe("plugin-sdk subpath exports", () => {
   });
 
   it("exports Signal helpers", () => {
-    expect(typeof signalSdk.resolveSignalAccount).toBe("function");
-    expect(typeof signalSdk.signalOnboardingAdapter).toBe("object");
+    // Signal-specific functions (resolveSignalAccount, signalOnboardingAdapter) moved to extensions/signal/src/
+    expect(typeof signalSdk.SignalConfigSchema).toBe("object");
+    expect(typeof signalSdk.resolveChannelMediaMaxBytes).toBe("function");
   });
 
   it("exports iMessage helpers", () => {

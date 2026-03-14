@@ -33,7 +33,7 @@ vi.mock("../../discord/send.js", () => ({
 vi.mock("../../imessage/send.js", () => ({
   sendMessageIMessage: mocks.sendMessageIMessage,
 }));
-vi.mock("../../signal/send.js", () => ({
+vi.mock("../../../extensions/signal/src/send.js", () => ({
   sendMessageSignal: mocks.sendMessageSignal,
 }));
 vi.mock("../../slack/send.js", () => ({

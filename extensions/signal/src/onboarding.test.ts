@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeSignalAccountInput, parseSignalAllowFromEntries } from "./signal.js";
+import { normalizeSignalAccountInput, parseSignalAllowFromEntries } from "./onboarding.js";
 
 describe("normalizeSignalAccountInput", () => {
   it("normalizes valid E.164 numbers", () => {
