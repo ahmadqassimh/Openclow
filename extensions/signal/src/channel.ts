@@ -88,7 +88,7 @@ async function sendSignalOutbound(params: {
   mediaUrl?: string;
   mediaLocalRoots?: readonly string[];
   accountId?: string;
-  deps?: { [channelId: string]: unknown };
+  deps?: { sendSignal?: SignalSendFn; [channelId: string]: unknown };
 }) {
   const send =
     resolveOutboundSendDep<SignalSendFn>(params.deps, "signal") ??

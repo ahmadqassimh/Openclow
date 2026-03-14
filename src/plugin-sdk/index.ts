@@ -729,7 +729,18 @@ export {
 } from "../telegram/outbound-params.js";
 export { type TelegramProbe } from "../telegram/probe.js";
 
-// Channel: Signal — signal-specific exports moved to extensions/signal/src/
+// Channel: Signal
+export {
+  listSignalAccountIds,
+  resolveDefaultSignalAccountId,
+  resolveSignalAccount,
+  type ResolvedSignalAccount,
+} from "../signal/accounts.js";
+export { signalOnboardingAdapter } from "../channels/plugins/onboarding/signal.js";
+export {
+  looksLikeSignalTargetId,
+  normalizeSignalMessagingTarget,
+} from "../channels/plugins/normalize/signal.js";
 
 // Channel: WhatsApp
 export {
