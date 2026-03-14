@@ -314,7 +314,7 @@ export async function dispatchReplyFromConfig(params: {
       if (rawModel && params.replyOptions?.onModelSelected) {
         params.replyOptions.onModelSelected({
           provider: sessionStoreEntry.entry?.providerOverride?.trim() ?? "unknown",
-          model: rawModel,
+          model: extractShortModelName(rawModel),
           thinkLevel: sessionStoreEntry.entry?.thinkingLevel ?? "off",
         });
       }
@@ -555,7 +555,7 @@ export async function dispatchReplyFromConfig(params: {
       if (rawModel) {
         params.replyOptions.onModelSelected({
           provider: sessionStoreEntry.entry?.providerOverride?.trim() ?? "unknown",
-          model: rawModel,
+          model: extractShortModelName(rawModel),
           thinkLevel: sessionStoreEntry.entry?.thinkingLevel ?? "off",
         });
       }

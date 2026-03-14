@@ -1954,4 +1954,52 @@ describe("Response Prefix Template Interpolation", () => {
       thinkLevel: "off",
     });
   });
+
+  it("calls onModelSelected for fast-abort path", async () => {
+    mocks.tryFastAbortFromMessage.mockResolvedValueOnce({
+      handled: true,
+      aborted: true,
+      stoppedSubagents: 0,
+    });
+
+    const { dispatchReplyFromConfig } = await import("./dispatch-from-config.js");
+    const sessionStore = await import("../../config/sessions.js");
+    vi.spyOn(sessionStore, "loadSessionStore").mockReturnValueOnce({
+      "test-session-key": {
+        sessionId: "sid",
+        createdAt: 123,
+        modelOverride: "openai/gpt-5.2-20260205",
+        providerOverride: "openai",
+        thinkingLevel: "high",
+      },
+    });
+
+    const ctx = {
+      ...buildTestCtx(),
+      SessionKey: "test-session-key",
+    };
+
+    const onModelSelected = vi.fn();
+    const dispatcher = {
+      sendFinalReply: vi.fn().mockReturnValue(true),
+      sendBlockReply: vi.fn().mockReturnValue(true),
+      sendToolResult: vi.fn().mockReturnValue(true),
+      getQueuedCounts: vi.fn().mockReturnValue({ final: 0, block: 0, tool: 0 }),
+      markComplete: vi.fn(),
+      waitForIdle: vi.fn().mockResolvedValue(undefined),
+    };
+
+    await dispatchReplyFromConfig({
+      ctx,
+      cfg: {},
+      dispatcher,
+      replyOptions: { onModelSelected },
+    });
+
+    expect(onModelSelected).toHaveBeenCalledWith({
+      provider: "openai",
+      model: "gpt-5.2",
+      thinkLevel: "high",
+    });
+  });
 });
