@@ -790,8 +790,9 @@ describe("monitorDiscordProvider", () => {
         {
           message: "Max number of daily application command creates has been reached (200)",
           retry_after: 193.632,
+          global: false,
           code: 30034,
-        },
+        } as { message: string; retry_after: number; global: boolean },
       ),
     );
 
