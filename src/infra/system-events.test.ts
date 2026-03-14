@@ -1,17 +1,29 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { drainFormattedSystemEvents } from "../auto-reply/reply/session-updates.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  drainFormattedSystemEvents,
+  peekFormattedSystemEvents,
+} from "../auto-reply/reply/session-updates.js";
 import type { OpenClawConfig } from "../config/config.js";
 import { resolveMainSessionKey } from "../config/sessions.js";
+import { buildChannelSummary } from "./channel-summary.js";
 import { isCronSystemEvent } from "./heartbeat-runner.js";
 import {
+  commitSystemEventReservation,
   drainSystemEventEntries,
+  consumeSystemEventEntries,
   enqueueSystemEvent,
   hasSystemEvents,
   isSystemEventContextChanged,
   peekSystemEventEntries,
   peekSystemEvents,
+  reserveSystemEventEntries,
   resetSystemEventsForTest,
+  restoreSystemEventReservation,
 } from "./system-events.js";
+
+vi.mock("./channel-summary.js", () => ({
+  buildChannelSummary: vi.fn(async () => []),
+}));
 
 const cfg = {} as unknown as OpenClawConfig;
 const mainKey = resolveMainSessionKey(cfg);
@@ -19,6 +31,8 @@ const mainKey = resolveMainSessionKey(cfg);
 describe("system events (session routing)", () => {
   beforeEach(() => {
     resetSystemEventsForTest();
+    vi.clearAllMocks();
+    vi.mocked(buildChannelSummary).mockResolvedValue([]);
   });
 
   it("does not leak session-scoped events into main", async () => {
@@ -154,6 +168,78 @@ describe("system events (session routing)", () => {
     });
     expect(result).toContain("Node: Mac Studio");
     expect(result).not.toContain("last input");
+  });
+
+  it("consumes only the previewed event snapshot, leaving newer events queued", () => {
+    const key = "agent:main:test-consume-preview";
+    enqueueSystemEvent("First event", { sessionKey: key });
+    const previewed = peekSystemEventEntries(key);
+    enqueueSystemEvent("Second event", { sessionKey: key });
+
+    const consumed = consumeSystemEventEntries(key, previewed);
+
+    expect(consumed.map((entry) => entry.text)).toEqual(["First event"]);
+    expect(peekSystemEvents(key)).toEqual(["Second event"]);
+  });
+
+  it("hides reserved events from concurrent readers until they are committed", () => {
+    const key = "agent:main:test-reserve";
+    enqueueSystemEvent("First event", { sessionKey: key });
+
+    const reservation = reserveSystemEventEntries(key);
+
+    expect(reservation?.entries.map((entry) => entry.text)).toEqual(["First event"]);
+    expect(peekSystemEvents(key)).toEqual([]);
+
+    enqueueSystemEvent("Second event", { sessionKey: key });
+    commitSystemEventReservation(reservation);
+
+    expect(peekSystemEvents(key)).toEqual(["Second event"]);
+  });
+
+  it("restores reserved events ahead of newer queued events when a turn is skipped", () => {
+    const key = "agent:main:test-restore";
+    enqueueSystemEvent("First event", { sessionKey: key });
+    const reservation = reserveSystemEventEntries(key);
+    enqueueSystemEvent("Second event", { sessionKey: key });
+
+    restoreSystemEventReservation(reservation);
+
+    expect(peekSystemEvents(key)).toEqual(["First event", "Second event"]);
+  });
+
+  it("reapplies the max queue cap when restoring reserved events", () => {
+    const key = "agent:main:test-restore-cap";
+    for (let index = 1; index <= 20; index += 1) {
+      enqueueSystemEvent(`event ${index}`, { sessionKey: key });
+    }
+    const reservation = reserveSystemEventEntries(key);
+    for (let index = 21; index <= 25; index += 1) {
+      enqueueSystemEvent(`event ${index}`, { sessionKey: key });
+    }
+
+    restoreSystemEventReservation(reservation);
+
+    expect(peekSystemEvents(key)).toEqual(
+      Array.from({ length: 20 }, (_, index) => `event ${index + 6}`),
+    );
+  });
+
+  it("restores reserved events when formatting throws during peek", async () => {
+    const key = "agent:main:test-peek-restore-on-throw";
+    enqueueSystemEvent("First event", { sessionKey: key });
+    vi.mocked(buildChannelSummary).mockRejectedValueOnce(new Error("summary failed"));
+
+    await expect(
+      peekFormattedSystemEvents({
+        cfg,
+        sessionKey: key,
+        isMainSession: true,
+        isNewSession: true,
+      }),
+    ).rejects.toThrow("summary failed");
+
+    expect(peekSystemEvents(key)).toEqual(["First event"]);
   });
 });
 
