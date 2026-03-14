@@ -772,6 +772,31 @@ describe("Agent-specific tool filtering", () => {
     expect(ownerNames).not.toContain("exec");
   });
 
+  it("should resolve DM policy from parent when session key has :thread: suffix", () => {
+    const cfg: OpenClawConfig = {
+      channels: {
+        feishu: {
+          dms: {
+            "ou-owner": {
+              tools: { allow: ["read"] },
+            },
+          },
+        },
+      },
+    };
+
+    const ownerTools = createOpenClawCodingTools({
+      config: cfg,
+      sessionKey: "agent:main:feishu:direct:ou-owner:thread:th_yyy",
+      messageProvider: "feishu",
+      workspaceDir: "/tmp/test-feishu-direct-thread-suffix",
+      agentDir: "/tmp/agent-feishu-direct-thread-suffix",
+    });
+    const ownerNames = ownerTools.map((t) => t.name);
+    expect(ownerNames).toContain("read");
+    expect(ownerNames).not.toContain("exec");
+  });
+
   it("should treat empty account-scoped dms as an explicit override", () => {
     const cfg: OpenClawConfig = {
       tools: {
