@@ -355,8 +355,14 @@ export async function createEmbeddingProvider(
         const result = await createProvider(provider);
         return { ...result, requestedProvider };
       } catch (err) {
-        const message = formatPrimaryError(err, provider);
-        missingKeyErrors.push(message);
+        if (isMissingApiKeyError(err)) {
+          const message = formatPrimaryError(err, provider);
+          missingKeyErrors.push(message);
+          continue;
+        }
+        const wrapped = new Error(formatPrimaryError(err, provider)) as Error & { cause?: unknown };
+        wrapped.cause = err;
+        throw wrapped;
       }
     }
 
