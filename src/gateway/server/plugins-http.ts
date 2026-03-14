@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { createSubsystemLogger } from "../../logging/subsystem.js";
 import type { PluginRegistry } from "../../plugins/registry.js";
+import { getActivePluginRegistry, getActivePluginRegistryVersion } from "../../plugins/runtime.js";
 import { withPluginRuntimeGatewayRequestScope } from "../../plugins/runtime/gateway-request-scope.js";
 import { ADMIN_SCOPE, APPROVALS_SCOPE, PAIRING_SCOPE, WRITE_SCOPE } from "../method-scopes.js";
 import { GATEWAY_CLIENT_IDS, GATEWAY_CLIENT_MODES } from "../protocol/client-info.js";
@@ -64,8 +65,14 @@ export function createGatewayPluginRequestHandler(params: {
   log: SubsystemLogger;
 }): PluginHttpRequestHandler {
   const { registry, log } = params;
+  const creationVersion = getActivePluginRegistryVersion();
   return async (req, res, providedPathContext, dispatchContext) => {
-    const routes = registry.httpRoutes ?? [];
+    // When the active registry has been replaced (e.g. config reload), use the
+    // live version so routes registered after handler creation are visible.
+    const currentVersion = getActivePluginRegistryVersion();
+    const effectiveRegistry =
+      currentVersion !== creationVersion ? (getActivePluginRegistry() ?? registry) : registry;
+    const routes = effectiveRegistry.httpRoutes ?? [];
     if (routes.length === 0) {
       return false;
     }
@@ -76,7 +83,7 @@ export function createGatewayPluginRequestHandler(params: {
         const url = new URL(req.url ?? "/", "http://localhost");
         return resolvePluginRoutePathContext(url.pathname);
       })();
-    const matchedRoutes = findMatchingPluginHttpRoutes(registry, pathContext);
+    const matchedRoutes = findMatchingPluginHttpRoutes(effectiveRegistry, pathContext);
     if (matchedRoutes.length === 0) {
       return false;
     }
