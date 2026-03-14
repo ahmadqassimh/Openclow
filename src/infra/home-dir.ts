@@ -91,3 +91,27 @@ function resolveHomeForTildeExpansion(
   }
   return path.resolve(raw);
 }
+
+export function resolveHomeRelativePath(
+  input: string,
+  opts?: {
+    env?: NodeJS.ProcessEnv;
+    homedir?: () => string;
+  },
+): string {
+  const trimmed = input.trim();
+  if (!trimmed) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("~")) {
+    const expanded = expandHomePrefix(trimmed, {
+      env: opts?.env,
+      homedir: opts?.homedir,
+    });
+    if (process.platform === "win32" && expanded.startsWith("/")) {
+      return expanded;
+    }
+    return path.resolve(expanded);
+  }
+  return path.resolve(trimmed);
+}
