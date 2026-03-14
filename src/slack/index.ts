@@ -1,9 +1,10 @@
+// Shim: re-exports from extensions/slack/src/
 export {
   listEnabledSlackAccounts,
   listSlackAccountIds,
   resolveDefaultSlackAccountId,
   resolveSlackAccount,
-} from "./accounts.js";
+} from "../../extensions/slack/src/accounts.js";
 export {
   deleteSlackMessage,
   editSlackMessage,
@@ -18,8 +19,8 @@ export {
   removeSlackReaction,
   sendSlackMessage,
   unpinSlackMessage,
-} from "./actions.js";
-export { monitorSlackProvider } from "./monitor.js";
-export { probeSlack } from "./probe.js";
-export { sendMessageSlack } from "./send.js";
-export { resolveSlackAppToken, resolveSlackBotToken } from "./token.js";
+} from "../../extensions/slack/src/actions.js";
+export { monitorSlackProvider } from "../../extensions/slack/src/monitor.js";
+export { probeSlack } from "../../extensions/slack/src/probe.js";
+export { sendMessageSlack } from "../../extensions/slack/src/send.js";
+export { resolveSlackAppToken, resolveSlackBotToken } from "../../extensions/slack/src/token.js";
