@@ -565,6 +565,67 @@ Notes:
 
 See [Plugins](/tools/plugin).
 
+### Use Chrome DevTools MCP with ACP agents
+
+If you want a Codex, Claude Code, or similar ACP harness to drive your current
+Chrome session through Chrome DevTools MCP, configure that MCP server on the
+`acpx` plugin. Do not add `mcpServers` to `openclaw acp`; bridge mode rejects
+per-session MCP server injection.
+
+Recommended flow:
+
+1. If you plan to use `--autoConnect`, prepare Chrome for remote debugging on a
+   trusted machine and keep the debugging endpoint local-only.
+2. Install and enable the `acpx` plugin.
+3. Install `chrome-devtools-mcp` yourself and pin the exact version you want to
+   run.
+4. Add `chrome-devtools-mcp` under `plugins.entries.acpx.config.mcpServers`.
+5. Run your ACP agent through OpenClaw as usual.
+
+Example:
+
+```json
+{
+  "acp": {
+    "enabled": true,
+    "backend": "acpx"
+  },
+  "plugins": {
+    "entries": {
+      "acpx": {
+        "enabled": true,
+        "config": {
+          "mcpServers": {
+            "chrome-devtools": {
+              "command": "chrome-devtools-mcp",
+              "args": ["--autoConnect"]
+            }
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+Notes:
+
+- Chrome DevTools MCP `--autoConnect` requires Chrome 144 or newer.
+- Install and pin `chrome-devtools-mcp` with your package manager first. Avoid
+  long-lived ACP configs that run `npx ...@latest`.
+- The example assumes `chrome-devtools-mcp` is already installed and available
+  on `PATH`.
+- If you prefer a manual CDP connection instead of `--autoConnect`, launch
+  Chrome with `--remote-debugging-address=127.0.0.1` and
+  `--remote-debugging-port=<port>`, then point the MCP server at that browser
+  with its `--browserUrl`/`--wsEndpoint` options instead.
+- Chrome remote debugging exposes privileged control of the browser. Keep it
+  loopback-only, only enable it on trusted machines, and prefer a dedicated
+  Chrome profile for automation.
+- If you only need OpenClaw to control specific existing tabs, the built-in
+  [Chrome extension relay](/tools/chrome-extension) is usually the simpler and
+  narrower-scoped option.
+
 ## Permission configuration
 
 ACP sessions run non-interactively — there is no TTY to approve or deny file-write and shell-exec permission prompts. The acpx plugin provides two config keys that control how permissions are handled:
