@@ -497,18 +497,25 @@ const ZH_CN_MESSAGES: CliMessages = {
   "wizard.outroComplete": "初始化完成。请使用上方 dashboard 链接控制 OpenClaw。",
 };
 
-function normalizeLocale(raw: string): CliLocale {
-  const value = raw.trim().toLowerCase();
+export function parseCliLocale(raw: string | undefined | null): CliLocale | undefined {
+  const value = raw?.trim().toLowerCase();
   if (!value) {
-    return "en";
+    return undefined;
   }
 
   const normalized = value.replace(/_/g, "-").split(".")[0] ?? value;
   if (normalized === "zh-cn" || normalized === "zh-hans") {
     return "zh-CN";
   }
+  if (normalized === "en" || normalized.startsWith("en-")) {
+    return "en";
+  }
 
-  return "en";
+  return undefined;
+}
+
+function normalizeLocale(raw: string): CliLocale {
+  return parseCliLocale(raw) ?? "en";
 }
 
 export function resolveCliLocale(env: NodeJS.ProcessEnv = process.env): CliLocale {

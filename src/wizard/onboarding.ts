@@ -13,7 +13,7 @@ import {
   writeConfigFile,
 } from "../config/config.js";
 import { normalizeSecretInputString } from "../config/types.secrets.js";
-import { cliT, resolveCliLocale } from "../i18n/cli.js";
+import { cliT, parseCliLocale, resolveCliLocale } from "../i18n/cli.js";
 import type { RuntimeEnv } from "../runtime.js";
 import { defaultRuntime } from "../runtime.js";
 import { resolveUserPath } from "../utils.js";
@@ -21,31 +21,17 @@ import { resolveOnboardingSecretInputString } from "./onboarding.secret-input.js
 import type { QuickstartGatewayDefaults, WizardFlow } from "./onboarding.types.js";
 import { WizardCancelledError, type WizardPrompter } from "./prompts.js";
 
-function normalizeCliLocale(value: string | undefined): "en" | "zh-CN" | undefined {
-  const normalized = value?.trim().replace(/_/g, "-").split(".")[0]?.toLowerCase();
-  if (!normalized) {
-    return undefined;
-  }
-  if (normalized === "zh-cn" || normalized === "zh-hans") {
-    return "zh-CN";
-  }
-  if (normalized === "en" || normalized.startsWith("en-")) {
-    return "en";
-  }
-  return undefined;
-}
-
 async function promptCliLocaleSelection(params: {
   prompter: WizardPrompter;
   baseConfig: OpenClawConfig;
 }): Promise<"en" | "zh-CN" | undefined> {
-  const explicit = normalizeCliLocale(process.env.OPENCLAW_LOCALE);
+  const explicit = parseCliLocale(process.env.OPENCLAW_LOCALE);
   if (explicit) {
     process.env.OPENCLAW_LOCALE = explicit;
     return undefined;
   }
 
-  const configured = normalizeCliLocale(params.baseConfig.cli?.locale);
+  const configured = parseCliLocale(params.baseConfig.cli?.locale);
   if (configured) {
     process.env.OPENCLAW_LOCALE = configured;
     return configured;
@@ -73,7 +59,7 @@ async function promptCliLocaleSelection(params: {
     ],
     initialValue: langDetected,
   });
-  const locale = normalizeCliLocale(String(localeRaw)) ?? "en";
+  const locale = parseCliLocale(String(localeRaw)) ?? "en";
   process.env.OPENCLAW_LOCALE = locale;
   return locale;
 }
