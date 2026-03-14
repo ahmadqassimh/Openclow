@@ -43,6 +43,9 @@ import {
 import { getTelegramRuntime } from "./runtime.js";
 
 const meta = getChatChannelMeta("telegram");
+type TelegramSendFn = ReturnType<
+  typeof getTelegramRuntime
+>["channel"]["telegram"]["sendMessageTelegram"];
 
 function findTelegramTokenOwnerAccountId(params: {
   cfg: OpenClawConfig;
@@ -111,13 +114,15 @@ async function sendTelegramOutbound(params: {
   mediaUrl?: string | null;
   mediaLocalRoots?: readonly string[] | null;
   accountId?: string | null;
-  deps?: { sendTelegram?: TelegramSendFn };
+  deps?: { sendTelegram?: TelegramSendFn; [channelId: string]: unknown };
   replyToId?: string | null;
   threadId?: string | number | null;
   silent?: boolean | null;
 }) {
   const send =
-    params.deps?.sendTelegram ?? getTelegramRuntime().channel.telegram.sendMessageTelegram;
+    (params.deps?.["telegram"] as TelegramSendFn | undefined) ??
+    params.deps?.sendTelegram ??
+    getTelegramRuntime().channel.telegram.sendMessageTelegram;
   return await send(
     params.to,
     params.text,
