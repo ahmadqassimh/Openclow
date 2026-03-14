@@ -61,7 +61,7 @@ async function sendIMessageOutbound(params: {
   mediaUrl?: string;
   mediaLocalRoots?: readonly string[];
   accountId?: string;
-  deps?: { [channelId: string]: unknown };
+  deps?: { sendIMessage?: IMessageSendFn; [channelId: string]: unknown };
   replyToId?: string;
 }) {
   const send =
