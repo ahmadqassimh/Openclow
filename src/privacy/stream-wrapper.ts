@@ -164,15 +164,27 @@ export function wrapStreamFnPrivacyFilter(
   }
 
   return (model, context, options) => {
-    // Filter outbound messages.
+    // Filter outbound messages and system prompt.
     const ctx = context;
     const messages = ctx.messages;
 
     let nextContext: PiContext = context;
+    let contextChanged = false;
+
     if (Array.isArray(messages)) {
       const filtered = filterMessages(messages, privacyCtx);
       if (filtered !== messages) {
         nextContext = { ...ctx, messages: filtered };
+        contextChanged = true;
+      }
+    }
+
+    // Also filter systemPrompt — it can contain secrets injected by prompt hooks
+    // and is forwarded verbatim to providers like openai-ws-stream (as `instructions`).
+    if (typeof ctx.systemPrompt === "string" && ctx.systemPrompt) {
+      const filteredPrompt = filterText(ctx.systemPrompt, privacyCtx);
+      if (filteredPrompt !== ctx.systemPrompt) {
+        nextContext = { ...(contextChanged ? nextContext : ctx), systemPrompt: filteredPrompt };
       }
     }
 
@@ -262,6 +274,19 @@ function restoreStreamChunk(
       const restored = restoreText(delta.text, ctx);
       if (restored !== delta.text) {
         return { ...chunk, delta: { ...delta, text: restored } };
+      }
+    }
+  }
+
+  // Handle tool-call argument deltas — the model may echo masked secrets into
+  // tool arguments; downstream code accumulates these deltas and executes the
+  // tool with them, so we must restore placeholders here too.
+  if (chunk.type === "toolcall_delta" && chunk.delta && typeof chunk.delta === "object") {
+    const delta = chunk.delta as Record<string, unknown>;
+    if (typeof delta.arguments === "string") {
+      const restored = restoreText(delta.arguments, ctx);
+      if (restored !== delta.arguments) {
+        return { ...chunk, delta: { ...delta, arguments: restored } };
       }
     }
   }
