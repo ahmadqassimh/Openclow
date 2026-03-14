@@ -1,3 +1,4 @@
+import os from "node:os";
 import path from "node:path";
 import type { AgentToolResult } from "@mariozechner/pi-agent-core";
 import { Type } from "@sinclair/typebox";
@@ -16,6 +17,17 @@ export {
   normalizeExecHost,
   normalizeExecSecurity,
 } from "../infra/exec-approvals.js";
+import type { AccessPolicyConfig } from "../config/types.tools.js";
+import {
+  applyScriptPolicyOverride,
+  checkAccessPolicy,
+  resolveArgv0,
+} from "../infra/access-policy.js";
+import { isBwrapAvailable, wrapCommandWithBwrap } from "../infra/exec-sandbox-bwrap.js";
+import {
+  generateSeatbeltProfile,
+  wrapCommandWithSeatbelt,
+} from "../infra/exec-sandbox-seatbelt.js";
 import { logWarn } from "../logger.js";
 import type { ManagedRun } from "../process/supervisor/index.js";
 import { getProcessSupervisor } from "../process/supervisor/index.js";
@@ -286,6 +298,30 @@ export function emitExecSystemEvent(
   requestHeartbeatNow(scopedHeartbeatWakeOptions(sessionKey, { reason: "exec-event" }));
 }
 
+// Warn once per process when OS-level exec enforcement is unavailable and
+// access-policy permissions are configured — so operators know exec runs unconfined.
+let _bwrapUnavailableWarned = false;
+function _warnBwrapUnavailableOnce(): void {
+  if (_bwrapUnavailableWarned) {
+    return;
+  }
+  _bwrapUnavailableWarned = true;
+  console.error(
+    "[access-policy] WARNING: bwrap is not available on this Linux host — exec commands run unconfined. Install bubblewrap to enable OS-level exec enforcement.",
+  );
+}
+
+let _windowsUnconfiguredWarned = false;
+function _warnWindowsUnconfiguredOnce(): void {
+  if (_windowsUnconfiguredWarned) {
+    return;
+  }
+  _windowsUnconfiguredWarned = true;
+  console.error(
+    "[access-policy] WARNING: OS-level exec enforcement is not supported on Windows — exec commands run unconfined even when access-policy permissions are configured.",
+  );
+}
+
 export async function runExecProcess(opts: {
   command: string;
   // Execute this instead of `command` (which is kept for display/session/logging).
@@ -305,10 +341,90 @@ export async function runExecProcess(opts: {
   sessionKey?: string;
   timeoutSec: number | null;
   onUpdate?: (partialResult: AgentToolResult<ExecToolDetails>) => void;
+  /** When set, wrap the exec command with OS-level path enforcement. */
+  permissions?: AccessPolicyConfig;
 }): Promise<ExecProcessHandle> {
   const startedAt = Date.now();
   const sessionId = createSessionSlug();
-  const execCommand = opts.execCommand ?? opts.command;
+  const baseCommand = opts.execCommand ?? opts.command;
+
+  // Apply access-policy enforcement when permissions are configured.
+  // Hash verification and tool-layer exec checks run unconditionally — container
+  // sandboxes (opts.sandbox) share the host filesystem via volume mounts so a
+  // tampered script is still reachable. Only OS-level wrapping (seatbelt/bwrap)
+  // is skipped when a container sandbox already provides filesystem isolation.
+  let execCommand = baseCommand;
+  if (opts.permissions) {
+    // Fall back to the first token rather than the full command string so that
+    // checkAccessPolicy matches against a path-like token instead of a multi-word
+    // string that never matches any absolute-path rule (and would pass unconditionally
+    // under a permissive default).
+    const argv0 =
+      resolveArgv0(baseCommand, opts.workdir) ?? baseCommand.trim().split(/\s+/)[0] ?? baseCommand;
+    const {
+      policy: effectivePermissions,
+      overrideRules,
+      hashMismatch,
+    } = applyScriptPolicyOverride(opts.permissions, argv0);
+    if (hashMismatch) {
+      throw new Error(`exec denied: script hash mismatch for ${argv0}`);
+    }
+    // Tool-layer exec path check — defense-in-depth for platforms where OS-level
+    // enforcement (seatbelt/bwrap) is unavailable (Linux without bwrap, Windows).
+    // Mirrors the checkAccessPolicy calls in read/write tools for consistency.
+    //
+    // deny[] always wins — checked unconditionally even for scripts{} entries.
+    // The hash check authorises the policy overlay (effectivePermissions), not exec
+    // itself. A script in both deny[] and scripts{} is a config error; the deny wins.
+    // For scripts{} entries not in deny[], we skip the broader rules/default check
+    // so a sha256-matched script doesn't also need an explicit exec rule in the base policy.
+    // Mirror the tilde-expansion logic in applyScriptPolicyOverride so that
+    // scripts keys written as "~/bin/deploy.sh" are matched even though argv0
+    // is always an absolute path after resolveArgv0.
+    const _scripts = opts.permissions.scripts ?? {};
+    const hasScriptOverride =
+      argv0 in _scripts ||
+      Object.keys(_scripts).some(
+        (k) => k.startsWith("~") && k.replace(/^~(?=$|[/\\])/, os.homedir()) === argv0,
+      );
+    // Use default:"rwx" so only actual deny-pattern hits produce "deny".
+    // Without a default, permAllows(undefined, "exec") → false → every path
+    // not matched by a deny pattern would be incorrectly blocked.
+    const denyVerdict = checkAccessPolicy(argv0, "exec", {
+      deny: opts.permissions.deny,
+      default: "rwx",
+    });
+    if (denyVerdict === "deny") {
+      throw new Error(`exec denied by access policy: ${argv0}`);
+    }
+    if (!hasScriptOverride && checkAccessPolicy(argv0, "exec", effectivePermissions) === "deny") {
+      throw new Error(`exec denied by access policy: ${argv0}`);
+    }
+    // OS-level sandbox wrapping — skip when a container sandbox already isolates the process.
+    if (!opts.sandbox) {
+      if (process.platform === "darwin") {
+        const profile = generateSeatbeltProfile(effectivePermissions, os.homedir(), overrideRules);
+        execCommand = wrapCommandWithSeatbelt(baseCommand, profile);
+      } else if (process.platform === "linux") {
+        if (await isBwrapAvailable()) {
+          // Pass overrideRules separately so they are emitted AFTER deny[] mounts,
+          // giving script-specific grants precedence over base deny entries — matching
+          // the Seatbelt path where scriptOverrideRules are emitted last in the profile.
+          execCommand = wrapCommandWithBwrap(
+            baseCommand,
+            effectivePermissions,
+            os.homedir(),
+            overrideRules,
+          );
+        } else {
+          _warnBwrapUnavailableOnce();
+        }
+      } else if (process.platform === "win32") {
+        _warnWindowsUnconfiguredOnce();
+      }
+    }
+  }
+
   const supervisor = getProcessSupervisor();
   const shellRuntimeEnv: Record<string, string> = {
     ...opts.env,
